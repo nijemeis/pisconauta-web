@@ -1,0 +1,19 @@
+# Keep the build context small and secrets/local state out of the image.
+node_modules
+.next
+out
+.env
+.env.*
+!.env.example
+# Local uploads are never part of the image.
+storage
+.git
+.gitignore
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
+.do
+design
+.neon
+.netlify
+.claude

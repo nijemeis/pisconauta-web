@@ -32,14 +32,14 @@ The seed creates `admin@pisconauta.pe` with `ADMIN_PASSWORD` from `.env` (or pri
 - **Where to buy**: listings per bottle (store → maps, webshop → link), added by bodegas, admins or the community, in PEN/USD/EUR. Prices display in the visitor's preferred currency using weekly PEN-based exchange rates (`src/lib/rates.ts`).
 - **Auth**: opaque session tokens stored hashed. Web uses an httpOnly cookie, the apps send the same token as `Authorization: Bearer`. Apple/Google sign-in is not wired yet.
 - **Search**: Postgres `pg_trgm` + `unaccent` over a denormalised `searchText` column; facet counts lift their own filter.
-- **Images**: `src/lib/storage.ts` writes to local disk (`STORAGE_DIR`); `/media/<key>?w=` serves WebP derivatives. Swap that one file for S3 / Netlify Blobs in production.
+- **Images**: `src/lib/storage.ts` writes to local disk (`STORAGE_DIR`); `/media/<key>?w=` serves WebP derivatives, kept on disk under `.derived/`. With `S3_BUCKET` set it uses an S3-compatible bucket instead.
 - **Label scan**: `POST /api/scan` — perceptual hash against stored bottle/label photos, then Google Vision OCR fallback when `VISION_API_KEY` is set.
 - **i18n**: Spanish default, English via the ES · EN switch (`src/lib/i18n`); API errors follow `pn_locale` / `Accept-Language`.
 - **Legal**: `/privacidad`, `/terminos`, `/contacto` — drafts, to be reviewed by a lawyer. Operator identity comes from `src/lib/site.ts` / `NEXT_PUBLIC_OPERATOR*`.
 
 ## Deploy
 
-DigitalOcean App Platform — see [docs/deploy-digitalocean.md](docs/deploy-digitalocean.md). Spec in `.do/app.yaml`; `npm run start:prod` runs migrations + the base seed before starting.
+Coolify, from the `Dockerfile` — see [docs/deploy-coolify.md](docs/deploy-coolify.md). `npm run start:prod` runs migrations + the base seed before starting. The earlier DigitalOcean setup is in [docs/deploy-digitalocean.md](docs/deploy-digitalocean.md).
 
 ## Not built yet
 

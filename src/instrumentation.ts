@@ -1,4 +1,4 @@
-/** Next.js instrumentation hook: release the Prisma pool when App Platform stops the container. */
+/** Next.js instrumentation hook: release the Prisma pool when the host stops the container. */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { db } = await import("@/lib/db");

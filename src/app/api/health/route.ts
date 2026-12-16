@@ -4,7 +4,7 @@ import { storageConfigured, storageKind } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-/** App Platform health check. Touches the database so a deploy that can't reach Postgres rolls back. */
+/** Health check for Coolify. Touches the database so a deploy that can't reach Postgres rolls back. */
 export async function GET() {
   try {
     await db.$queryRaw`SELECT 1`;

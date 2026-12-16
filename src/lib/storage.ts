@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
@@ -8,9 +8,10 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 
 /**
  * Object storage behind put/get. Keys are opaque ("piscos/ab12….jpg").
- *  - S3_BUCKET set → an S3-compatible bucket (DigitalOcean Spaces in production).
- *  - Otherwise → local disk under STORAGE_DIR.
- * App Platform disks are ephemeral, so production refuses to run without a bucket.
+ *  - S3_BUCKET set → an S3-compatible bucket.
+ *  - Otherwise → local disk under STORAGE_DIR (production: a persistent volume on Coolify).
+ * Container disks are ephemeral, so production refuses local disk unless ALLOW_LOCAL_STORAGE=true
+ * confirms that a volume is mounted there.
  */
 const useS3 = () => !!process.env.S3_BUCKET;
 const root = () => path.resolve(process.env.STORAGE_DIR || "./storage");
@@ -33,7 +34,7 @@ function safe(key: string): string {
 }
 
 export async function putObject(key: string, data: Buffer) {
-  if (!storageConfigured()) throw new Error("File storage is not configured: set S3_BUCKET, S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.");
+  if (!storageConfigured()) throw new Error("File storage is not configured: mount a volume on STORAGE_DIR and set ALLOW_LOCAL_STORAGE=true, or set the S3_* variables.");
   if (useS3()) {
     await s3().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: data, ContentType: key.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream", ACL: "private" }));
     return;
@@ -49,6 +50,22 @@ export async function getObject(key: string): Promise<Buffer> {
     return Buffer.from(await res.Body!.transformToByteArray());
   }
   return readFile(safe(key));
+}
+
+/**
+ * WebP derivative of a stored image. On local disk the result is kept under `.derived/`, since no CDN
+ * sits in front of the app; masters never change under the same key, so it never goes stale.
+ */
+export async function getDerivative(key: string, width: number): Promise<Buffer> {
+  const cached = useS3() ? null : safe(`.derived/${width}/${key}.webp`);
+  if (cached) { try { return await readFile(cached); } catch { /* not cut yet */ } }
+  const data = await sharp(await getObject(key)).resize({ width, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
+  if (cached) {
+    // Write-then-rename so a concurrent request never reads half a file; a full disk must not break serving.
+    const tmp = `${cached}.${randomBytes(4).toString("hex")}`;
+    try { await mkdir(path.dirname(cached), { recursive: true }); await writeFile(tmp, data); await rename(tmp, cached); } catch { /* serve uncached */ }
+  }
+  return data;
 }
 
 export const mediaUrl = (key: string | null | undefined) => (key ? `/media/${key}` : null);

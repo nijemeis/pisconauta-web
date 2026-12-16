@@ -1,20 +1,17 @@
-import sharp from "sharp";
-import { getObject } from "@/lib/storage";
+import { getDerivative, getObject } from "@/lib/storage";
 
 const WIDTHS = [200, 400, 600, 800, 1200, 1600];
 
 /** Serves stored images; `?w=` snaps to a fixed ladder so derivatives stay cacheable. */
 export async function GET(req: Request, ctx: { params: Promise<{ key: string[] }> }) {
   const { key } = await ctx.params;
-  let data: Buffer;
-  try { data = await getObject(key.join("/")); } catch { return new Response("Not found", { status: 404 }); }
   const w = Number(new URL(req.url).searchParams.get("w"));
-  let type = "image/jpeg";
-  if (w) {
-    const width = WIDTHS.find((x) => x >= w) ?? 1200;
-    data = await sharp(data).resize({ width, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
-    type = "image/webp";
-  }
+  const name = key.join("/");
+  let data: Buffer;
+  try {
+    data = w ? await getDerivative(name, WIDTHS.find((x) => x >= w) ?? 1200) : await getObject(name);
+  } catch { return new Response("Not found", { status: 404 }); }
+  const type = w ? "image/webp" : "image/jpeg";
   return new Response(new Uint8Array(data), {
     headers: {
       "content-type": type,

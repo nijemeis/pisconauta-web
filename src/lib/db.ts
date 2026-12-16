@@ -2,9 +2,8 @@ import { PrismaClient } from "@prisma/client";
 
 /**
  * Single Prisma client for the process. The pool size is pinned: Prisma's default
- * (physical CPUs × 2 + 1) reads the host CPU count, not the container's, so a 1-vCPU
- * App Platform instance would open ~20 connections. Production runs through a PgBouncer
- * pool (DATABASE_URL carries ?pgbouncer=true); migrations use DIRECT_DATABASE_URL.
+ * (physical CPUs × 2 + 1) reads the host CPU count, not the container's, so a small
+ * container on a big host would open ~20 connections.
  */
 function databaseUrl(): string | undefined {
   const raw = process.env.DATABASE_URL;
