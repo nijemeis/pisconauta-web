@@ -41,5 +41,8 @@
     "prisma": "^6.19.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "3.22.1"
   }
 }
